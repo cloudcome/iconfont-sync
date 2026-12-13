@@ -41,6 +41,7 @@ iconfont-sync/
 │   ├── const.ts            # 常量
 │   ├── download.ts         # 下载模块
 │   ├── unzip.ts            # 解压模块
+│   ├── diff.ts             # 图标差异计算与摘要输出
 │   └── build.ts            # 类型生成
 ├── test/                   # 测试文件
 ├── scripts/                # 辅助脚本
