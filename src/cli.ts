@@ -6,6 +6,7 @@ import { uniqueString } from '@cloudcome/utils-core/unique';
 import { buildTypes } from './build';
 import { generateConfig, loadConfig } from './config';
 import { VERSION } from './const';
+import { diffIcons, formatIconDiff, readIconfontGlyphs } from './diff';
 import { downloadResource } from './download';
 import { unzip } from './unzip';
 
@@ -44,6 +45,8 @@ async function handleFullSync(): Promise<void> {
   const config = loadConfig();
 
   const { dest, typesFileName, typesExportName } = config;
+  const iconfontJsonPath = resolve(dest, 'iconfont.json');
+  const previousGlyphs = readIconfontGlyphs(iconfontJsonPath);
 
   const cookie =
     config.cookie ||
@@ -101,6 +104,8 @@ async function handleFullSync(): Promise<void> {
     typesExportName,
   });
   s.stop('类型文件生成完成');
+
+  log.info(formatIconDiff(diffIcons(previousGlyphs, readIconfontGlyphs(iconfontJsonPath) ?? [])));
 
   log.success(`全部完成！图标已同步至: ${resolve(dest)}`);
 }

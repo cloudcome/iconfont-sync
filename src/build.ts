@@ -3,31 +3,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import type { OptionsStrict } from './config';
 import { VERSION } from './const';
-
-/**
- * iconfont 项目 JSON 的数据结构
- *
- * @property id - iconfont 项目 ID
- * @property name - 项目名称
- * @property font_family - CSS 字体名称
- * @property css_prefix_text - CSS 类名前缀
- * @property description - 项目描述
- * @property glyphs - 图标列表
- */
-interface IconfontJSON {
-  id: string;
-  name: string;
-  font_family: string;
-  css_prefix_text: string;
-  description: string;
-  glyphs: Array<{
-    icon_id: string;
-    name: string;
-    font_class: string;
-    unicode: string;
-    unicode_decimal: number;
-  }>;
-}
+import type { IconfontJSON } from './diff';
 
 /**
  * 根据 iconfont.json 生成 TypeScript 类型文件
