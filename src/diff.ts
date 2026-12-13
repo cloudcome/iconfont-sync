@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
+import { arrayDiff } from '@cloudcome/utils-core/array';
 
 /**
  * iconfont.json 中的单个图标信息
@@ -103,7 +104,8 @@ export function readIconfontGlyphs(jsonPath: string): IconfontGlyph[] | undefine
 /**
  * 对比前后两次 iconfont.json 的图标差异
  *
- * 以 font_class 作为图标唯一标识，仅当 name 或 unicode 发生变化时记为更新；
+ * 以 font_class 作为图标唯一标识，借助 `arrayDiff` 找出新增与删除的图标，
+ * 再对相同的图标比较 name 与 unicode，仅字段变化时记为更新；
  * 仅 icon_id 变化不视为更新，避免图标重新上传产生的噪声。
  *
  * @param previousGlyphs - 变更前的图标列表，首次同步时传入 undefined
@@ -124,36 +126,46 @@ export function diffIcons(previousGlyphs: IconfontGlyph[] | undefined, currentGl
     return diff;
   }
 
-  const previousMap = new Map(previousGlyphs.map((glyph) => [glyph.font_class, glyph]));
-  const currentMap = new Map(currentGlyphs.map((glyph) => [glyph.font_class, glyph]));
+  const diffs = arrayDiff(previousGlyphs, currentGlyphs, {
+    getItemKey: (glyph) => glyph.font_class,
+  });
 
-  for (const [fontClass, current] of currentMap) {
-    const previous = previousMap.get(fontClass);
-
-    if (previous === undefined) {
-      diff.added.push({ type: 'added', fontClass, after: current, details: [] });
-      continue;
-    }
-
-    const details: string[] = [];
-    if (previous.name !== current.name) {
-      details.push(`名称：${previous.name} → ${current.name}`);
-    }
-    if (previous.unicode !== current.unicode) {
-      details.push(`编码：${previous.unicode} → ${current.unicode}`);
-    }
-
-    if (details.length > 0) {
-      diff.updated.push({ type: 'updated', fontClass, before: previous, after: current, details });
-    } else {
-      diff.unchanged += 1;
+  for (const { refValues } of diffs.deletes) {
+    for (const previous of refValues) {
+      diff.removed.push({ type: 'removed', fontClass: previous.font_class, before: previous, details: [] });
     }
   }
 
-  for (const [fontClass, previous] of previousMap) {
-    if (!currentMap.has(fontClass)) {
-      diff.removed.push({ type: 'removed', fontClass, before: previous, details: [] });
+  for (const { curValues } of diffs.adds) {
+    for (const current of curValues) {
+      diff.added.push({ type: 'added', fontClass: current.font_class, after: current, details: [] });
     }
+  }
+
+  for (const { refValues, curValues } of diffs.equals) {
+    refValues.forEach((previous, index) => {
+      const current = curValues[index];
+      const details: string[] = [];
+
+      if (previous.name !== current.name) {
+        details.push(`名称：${previous.name} → ${current.name}`);
+      }
+      if (previous.unicode !== current.unicode) {
+        details.push(`编码：${previous.unicode} → ${current.unicode}`);
+      }
+
+      if (details.length > 0) {
+        diff.updated.push({
+          type: 'updated',
+          fontClass: current.font_class,
+          before: previous,
+          after: current,
+          details,
+        });
+      } else {
+        diff.unchanged += 1;
+      }
+    });
   }
 
   return diff;
