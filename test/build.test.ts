@@ -56,7 +56,6 @@ describe('类型生成', () => {
     await buildTypes({
       cookie: 'test',
       projectId: '123',
-      src: './iconfont',
       dest: TEST_DIR,
       typesFileName: 'types.ts',
       typesExportName: 'IconName',
@@ -94,7 +93,6 @@ describe('类型生成', () => {
     await buildTypes({
       cookie: 'test',
       projectId: '456',
-      src: './iconfont',
       dest: TEST_DIR,
       typesFileName: 'icons.ts',
       typesExportName: 'MyIcons',
@@ -121,7 +119,6 @@ describe('类型生成', () => {
     await buildTypes({
       cookie: 'test',
       projectId: '789',
-      src: './iconfont',
       dest: TEST_DIR,
       typesFileName: 'types.ts',
       typesExportName: 'IconName',
@@ -143,7 +140,6 @@ describe('类型生成', () => {
       buildTypes({
         cookie: 'test',
         projectId: '999',
-        src: './iconfont',
         dest: TEST_DIR,
         typesFileName: 'types.ts',
         typesExportName: 'IconName',

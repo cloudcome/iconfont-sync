@@ -16,11 +16,6 @@
       "type": "string",
       "description": "iconfont 项目 ID。"
     },
-    "src": {
-      "type": "string",
-      "description": "图标文件下载源目录，默认 ./iconfont。",
-      "default": "./iconfont"
-    },
     "dest": {
       "type": "string",
       "description": "图标文件输出目标目录，默认 src/assets/iconfont。",

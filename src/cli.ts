@@ -43,7 +43,7 @@ async function handleFullSync(): Promise<void> {
 
   const config = loadConfig();
 
-  const { src, dest, typesFileName, typesExportName } = config;
+  const { dest, typesFileName, typesExportName } = config;
 
   const cookie =
     config.cookie ||
@@ -96,7 +96,6 @@ async function handleFullSync(): Promise<void> {
   await buildTypes({
     cookie,
     projectId,
-    src,
     dest,
     typesFileName,
     typesExportName,

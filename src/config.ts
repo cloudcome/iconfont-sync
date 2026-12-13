@@ -15,10 +15,6 @@ export type Options = {
    */
   projectId: string;
   /**
-   * 图标文件下载源目录，默认 "./iconfont"
-   */
-  src?: string;
-  /**
    * 图标文件输出目标目录，默认 "src/assets/iconfont"
    */
   dest?: string;
