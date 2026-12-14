@@ -126,11 +126,18 @@ describe('图标差异', () => {
       expect(readIconfontGlyphs(resolve(TEST_DIR, 'not-exists.json'))).toBeUndefined();
     });
 
-    it('内容非法时应返回 undefined', () => {
+    it('内容非法时应抛出错误', () => {
       const jsonPath = resolve(TEST_DIR, 'invalid.json');
       writeFileSync(jsonPath, 'not a json', 'utf-8');
 
-      expect(readIconfontGlyphs(jsonPath)).toBeUndefined();
+      expect(() => readIconfontGlyphs(jsonPath)).toThrow('图标清单不是合法 JSON');
+    });
+
+    it('缺少图标列表时应抛出错误', () => {
+      const jsonPath = resolve(TEST_DIR, 'no-glyphs.json');
+      writeFileSync(jsonPath, JSON.stringify({ id: '1' }), 'utf-8');
+
+      expect(() => readIconfontGlyphs(jsonPath)).toThrow('图标清单结构异常');
     });
 
     it('应读取图标列表', () => {

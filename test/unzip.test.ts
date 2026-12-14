@@ -1,130 +1,139 @@
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { mockExtract, mockCp, mockReaddir, mockRm, mockTmpdir, mockUniqueString } = vi.hoisted(() => ({
-  mockExtract: vi.fn<() => Promise<void>>(),
-  mockCp: vi.fn<() => Promise<void>>(),
-  mockReaddir: vi.fn<() => Promise<unknown[]>>(),
-  mockRm: vi.fn<() => Promise<void>>(),
-  mockTmpdir: vi.fn<() => string>(() => '/tmp'),
-  mockUniqueString: vi.fn<() => string>(() => 'abc123'),
+const { mockExtract } = vi.hoisted(() => ({
+  mockExtract: vi.fn<(zipPath: string, options: { dir: string }) => Promise<void>>(),
 }));
 
 vi.mock('extract-zip', () => ({
   default: mockExtract,
 }));
 
-vi.mock('node:fs/promises', () => ({
-  cp: mockCp,
-  readdir: mockReaddir,
-  rm: mockRm,
-}));
-
-vi.mock('node:os', () => ({
-  tmpdir: mockTmpdir,
-}));
-
-vi.mock('@cloudcome/utils-core/unique', () => ({
-  uniqueString: mockUniqueString,
-}));
-
+import { SyncError } from '../src/errors';
 import { unzip } from '../src/unzip';
 
-const TEST_DIR = resolve(import.meta.dirname, '__fixtures_unzip__');
+let workDir: string;
+let outputDir: string;
+let zipPath: string;
+
+/**
+ * 在解压目录中造出图标包内容
+ *
+ * @param entries - 文件名到内容的映射，相对解压目录
+ */
+function fakePackage(entries: Record<string, string>): void {
+  mockExtract.mockImplementation(async (_zipPath, options) => {
+    for (const [name, content] of Object.entries(entries)) {
+      const filePath = join(options.dir, name);
+      mkdirSync(join(filePath, '..'), { recursive: true });
+      writeFileSync(filePath, content, 'utf-8');
+    }
+  });
+}
+
+/**
+ * 构造合法清单
+ *
+ * @param glyphs - 图标列表
+ * @returns 清单 JSON 字符串
+ */
+function manifest(glyphs: unknown[]): string {
+  return JSON.stringify({ id: '1', name: 'demo', font_family: 'iconfont', css_prefix_text: 'icon-', glyphs });
+}
 
 describe('解压模块', () => {
-  beforeAll(() => {
-    if (!existsSync(TEST_DIR)) {
-      mkdirSync(TEST_DIR, { recursive: true });
+  beforeEach(() => {
+    workDir = mkdtempSync(join(process.env.TMPDIR ?? '/tmp', 'iconfont-sync-unzip-'));
+    outputDir = join(workDir, 'output');
+    zipPath = join(workDir, 'iconfont.zip');
+    writeFileSync(zipPath, 'fake-zip-content', 'utf-8');
+  });
+
+  afterEach(() => {
+    mockExtract.mockReset();
+    if (existsSync(workDir)) {
+      rmSync(workDir, { recursive: true, force: true });
     }
   });
 
-  afterAll(() => {
-    if (existsSync(TEST_DIR)) {
-      rmSync(TEST_DIR, { recursive: true, force: true });
-    }
-    vi.clearAllMocks();
-  });
-
-  it('应将 zip 解压到临时目录，再复制到输出目录', async () => {
-    mockReaddir.mockResolvedValue([
-      { name: 'file1.css', isDirectory: () => false },
-      { name: 'file2.js', isDirectory: () => false },
-    ]);
-
-    const zipPath = resolve(TEST_DIR, 'test.zip');
-    writeFileSync(zipPath, 'fake-zip-content');
-
-    const outputDir = resolve(TEST_DIR, 'output');
-
-    const result = await unzip({ zipPath, outputDir });
-
-    expect(mockExtract).toHaveBeenCalledWith(zipPath, {
-      dir: '/tmp/iconfont-sync-abc123',
+  it('应将文件复制到输出目录', async () => {
+    fakePackage({
+      'iconfont.json': manifest([]),
+      'iconfont.woff2': 'font-data',
     });
-    expect(mockCp).toHaveBeenCalledWith('/tmp/iconfont-sync-abc123', resolve(outputDir), { recursive: true });
-    expect(mockRm).toHaveBeenCalledWith('/tmp/iconfont-sync-abc123', {
-      recursive: true,
-      force: true,
-    });
-    expect(result).toBe(outputDir);
-  });
-
-  it('输出目录不存在时应自动创建', async () => {
-    mockReaddir.mockResolvedValue([{ name: 'file.css', isDirectory: () => false }]);
-
-    const zipPath = resolve(TEST_DIR, 'test.zip');
-    writeFileSync(zipPath, 'fake-zip-content');
-
-    const outputDir = resolve(TEST_DIR, 'nested', 'output');
-
-    await unzip({ zipPath, outputDir });
-
-    expect(existsSync(outputDir)).toBe(true);
-  });
-
-  it('应返回解析后的输出目录路径', async () => {
-    mockReaddir.mockResolvedValue([{ name: 'file.css', isDirectory: () => false }]);
-
-    const zipPath = resolve(TEST_DIR, 'test.zip');
-    writeFileSync(zipPath, 'fake-zip-content');
-
-    const outputDir = './relative-output';
 
     const result = await unzip({ zipPath, outputDir });
 
     expect(result).toBe(outputDir);
+    expect(existsSync(join(outputDir, 'iconfont.json'))).toBe(true);
+    expect(existsSync(join(outputDir, 'iconfont.woff2'))).toBe(true);
   });
 
   it('解压结果只有一个文件夹时应扁平化', async () => {
-    mockReaddir.mockResolvedValue([{ name: 'font_123456', isDirectory: () => true }]);
-
-    const zipPath = resolve(TEST_DIR, 'test.zip');
-    writeFileSync(zipPath, 'fake-zip-content');
-
-    const outputDir = resolve(TEST_DIR, 'output');
+    fakePackage({
+      'font_123456/iconfont.json': manifest([]),
+      'font_123456/iconfont.woff2': 'font-data',
+    });
 
     await unzip({ zipPath, outputDir });
 
-    expect(mockCp).toHaveBeenCalledWith('/tmp/iconfont-sync-abc123/font_123456', resolve(outputDir), {
-      recursive: true,
-    });
+    expect(existsSync(join(outputDir, 'iconfont.json'))).toBe(true);
+    expect(existsSync(join(outputDir, 'font_123456'))).toBe(false);
   });
 
-  it('解压失败时也应清理临时目录', async () => {
+  it('空图标列表应被视为合法', async () => {
+    fakePackage({ 'iconfont.json': manifest([]) });
+
+    await unzip({ zipPath, outputDir });
+
+    expect(existsSync(join(outputDir, 'iconfont.json'))).toBe(true);
+  });
+
+  it('缺少 iconfont.json 时应报错且不创建输出目录', async () => {
+    fakePackage({ 'iconfont.woff2': 'font-data' });
+
+    let error: unknown;
+    try {
+      await unzip({ zipPath, outputDir });
+    } catch (caught) {
+      error = caught;
+    }
+
+    expect(error).toBeInstanceOf(SyncError);
+    expect((error as SyncError).message).toContain('图标包不完整');
+    expect((error as SyncError).kind).toBe('invalid-package');
+    expect(existsSync(outputDir)).toBe(false);
+  });
+
+  it('glyphs 不是数组时应报错且不改动已有文件', async () => {
+    mkdirSync(outputDir, { recursive: true });
+    writeFileSync(join(outputDir, 'types.ts'), 'old-content', 'utf-8');
+    fakePackage({ 'iconfont.json': JSON.stringify({ id: '1', glyphs: 'oops' }) });
+
+    await expect(unzip({ zipPath, outputDir })).rejects.toThrow('图标清单结构异常');
+
+    expect(readFileSync(join(outputDir, 'types.ts'), 'utf-8')).toBe('old-content');
+  });
+
+  it('清单 JSON 非法时应报错', async () => {
+    fakePackage({ 'iconfont.json': '{ glyphs: ' });
+
+    await expect(unzip({ zipPath, outputDir })).rejects.toThrow('图标清单不是合法 JSON');
+  });
+
+  it('解压失败时应报错', async () => {
     mockExtract.mockRejectedValueOnce(new Error('extract failed'));
 
-    const zipPath = resolve(TEST_DIR, 'test.zip');
-    writeFileSync(zipPath, 'fake-zip-content');
+    let error: unknown;
+    try {
+      await unzip({ zipPath, outputDir });
+    } catch (caught) {
+      error = caught;
+    }
 
-    const outputDir = resolve(TEST_DIR, 'output');
-
-    await expect(unzip({ zipPath, outputDir })).rejects.toThrow('extract failed');
-
-    expect(mockRm).toHaveBeenCalledWith('/tmp/iconfont-sync-abc123', {
-      recursive: true,
-      force: true,
-    });
+    expect(error).toBeInstanceOf(SyncError);
+    expect((error as SyncError).message).toContain('图标包解压失败');
+    expect((error as SyncError).hint).toBe('extract failed');
   });
 });

@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { arrayDiff } from '@cloudcome/utils-core/array';
+import { SyncError, toErrorMessage } from './errors';
 
 /**
  * iconfont.json 中的单个图标信息
@@ -85,20 +86,39 @@ export interface IconDiff {
 /**
  * 读取 iconfont.json 中的图标列表
  *
+ * 区分三种状态，避免把“文件损坏”当成“首次同步”而静默丢掉变更摘要。
+ *
  * @param jsonPath - iconfont.json 文件路径
- * @returns 图标列表；文件不存在或内容无法解析时返回 undefined
+ * @returns 图标列表；文件不存在时返回 undefined
+ * @throws {SyncError} 文件存在但 JSON 非法或缺少 glyphs 数组时抛出
  */
 export function readIconfontGlyphs(jsonPath: string): IconfontGlyph[] | undefined {
   if (!existsSync(jsonPath)) {
     return undefined;
   }
 
+  let data: unknown;
   try {
-    const data = JSON.parse(readFileSync(jsonPath, 'utf-8')) as IconfontJSON;
-    return Array.isArray(data.glyphs) ? data.glyphs : undefined;
-  } catch {
-    return undefined;
+    data = JSON.parse(readFileSync(jsonPath, 'utf-8'));
+  } catch (error) {
+    throw new SyncError(
+      `图标清单不是合法 JSON：${jsonPath}`,
+      'invalid-input',
+      `${toErrorMessage(error)}；删除该文件即可重新建立比对基线`,
+    );
   }
+
+  const glyphs = (data as { glyphs?: unknown } | null)?.glyphs;
+
+  if (!Array.isArray(glyphs)) {
+    throw new SyncError(
+      `图标清单结构异常：${jsonPath} 缺少 glyphs 数组`,
+      'invalid-input',
+      '删除该文件即可重新建立比对基线',
+    );
+  }
+
+  return glyphs as IconfontGlyph[];
 }
 
 /**

@@ -53,7 +53,11 @@ vi.mock('../src/auth', () => ({
 }));
 
 vi.mock('../src/download', () => ({
-  downloadResource: vi.fn<() => Promise<string>>().mockResolvedValue('/fake/path/download.zip'),
+  download: vi.fn<() => Promise<{ buffer: Buffer; statusCode: number; contentType: string }>>().mockResolvedValue({
+    buffer: Buffer.from([0x50, 0x4b, 0x03, 0x04]),
+    statusCode: 200,
+    contentType: 'application/zip',
+  }),
 }));
 
 vi.mock('../src/unzip', () => ({

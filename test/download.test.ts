@@ -1,210 +1,255 @@
-import { existsSync, mkdirSync, rmSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { PassThrough } from 'node:stream';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { createServer } from 'node:http';
+import type { IncomingMessage, Server, ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { download, isZipBuffer } from '../src/download';
+import { SyncError } from '../src/errors';
 
-interface MockRequestType {
-  on: ReturnType<typeof vi.fn>;
-  setTimeout: ReturnType<typeof vi.fn>;
-  destroy: ReturnType<typeof vi.fn>;
+/** 一个合法的 zip 文件头 */
+const ZIP_BUFFER = Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.from('fake-zip-body')]);
+
+/** 空 zip 的文件头 */
+const EMPTY_ZIP_BUFFER = Buffer.from([0x50, 0x4b, 0x05, 0x06]);
+
+/** 记录最后一次请求携带的请求头 */
+let lastHeaders: IncomingMessage['headers'] = {};
+
+let server: Server;
+let baseUrl = '';
+
+/**
+ * 向本地服务发起下载
+ *
+ * @param path - 请求路径
+ * @param headers - 附加请求头
+ * @returns 下载结果
+ */
+function fetchPath(path: string, headers?: Record<string, string>) {
+  return download({ url: `${baseUrl}${path}`, headers });
 }
 
-const { mockGet, mockRequest } = vi.hoisted(() => ({
-  mockGet: vi.fn<(url: string, options: unknown, callback: (res: unknown) => void) => MockRequestType>(),
-  mockRequest: {
-    on: vi.fn<(event: string, cb: () => void) => MockRequestType>().mockReturnThis(),
-    setTimeout: vi.fn<(timeout: number, cb: () => void) => MockRequestType>().mockReturnThis(),
-    destroy: vi.fn<() => void>(),
-  },
-}));
+/**
+ * 断言抛出 SyncError 并返回它
+ *
+ * @param promise - 待断言的操作
+ * @returns 捕获到的错误
+ */
+async function catchSyncError(promise: Promise<unknown>): Promise<SyncError> {
+  try {
+    await promise;
+  } catch (error) {
+    if (error instanceof SyncError) {
+      return error;
+    }
 
-vi.mock('node:http', () => ({
-  default: {
-    get: mockGet,
-  },
-}));
+    // 不是 SyncError 说明错误分类丢失，直接抛出由用例失败暴露
+    throw error;
+  }
 
-vi.mock('node:https', () => ({
-  default: {
-    get: mockGet,
-  },
-}));
+  throw new Error('预期抛出 SyncError，实际成功返回');
+}
 
-import { batchDownload, downloadResource } from '../src/download';
+/**
+ * 处理测试路由
+ */
+function handle(request: IncomingMessage, response: ServerResponse): void {
+  lastHeaders = request.headers;
+  const path = new URL(request.url ?? '/', 'http://localhost').pathname;
 
-const TEST_DIR = resolve(import.meta.dirname, '__fixtures_download__');
+  switch (path) {
+    case '/zip': {
+      response.writeHead(200, { 'content-type': 'application/zip' });
+      response.end(ZIP_BUFFER);
+      return;
+    }
 
-function createMockResponse(statusCode: number, headers?: Record<string, string>) {
-  const stream = new PassThrough();
-  return {
-    statusCode,
-    headers: headers || {},
-    pipe: (dest: NodeJS.WritableStream) => {
-      stream.pipe(dest);
-      stream.end();
-      return dest;
-    },
-  };
+    case '/empty-zip': {
+      response.writeHead(200, { 'content-type': 'application/zip' });
+      response.end(EMPTY_ZIP_BUFFER);
+      return;
+    }
+
+    case '/login-page': {
+      response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+      response.end('<!DOCTYPE html><html><body>请先登录</body></html>');
+      return;
+    }
+
+    case '/login-as-zip': {
+      // 状态码与 content-type 都正常，只有内容能暴露问题
+      response.writeHead(200, { 'content-type': 'application/zip' });
+      response.end('<!DOCTYPE html><html><body>请先登录</body></html>');
+      return;
+    }
+
+    case '/unauthorized': {
+      response.writeHead(401);
+      response.end();
+      return;
+    }
+
+    case '/json-session': {
+      response.writeHead(200, { 'content-type': 'application/json' });
+      response.end(JSON.stringify({ code: 403, message: '未登录' }));
+      return;
+    }
+
+    case '/json-error': {
+      response.writeHead(200, { 'content-type': 'application/json' });
+      response.end(JSON.stringify({ code: 500, message: '项目不存在' }));
+      return;
+    }
+
+    case '/server-error': {
+      response.writeHead(500);
+      response.end('boom');
+      return;
+    }
+
+    case '/plain': {
+      response.writeHead(200, { 'content-type': 'text/plain' });
+      response.end('not a zip');
+      return;
+    }
+
+    case '/empty': {
+      response.writeHead(200, { 'content-type': 'application/zip' });
+      response.end();
+      return;
+    }
+
+    case '/redirect': {
+      response.writeHead(302, { location: '/zip' });
+      response.end();
+      return;
+    }
+
+    case '/redirect-login': {
+      response.writeHead(302, { location: 'https://www.iconfont.cn/login' });
+      response.end();
+      return;
+    }
+
+    default: {
+      response.writeHead(404);
+      response.end();
+    }
+  }
 }
 
 describe('下载模块', () => {
-  beforeAll(() => {
-    if (!existsSync(TEST_DIR)) {
-      mkdirSync(TEST_DIR, { recursive: true });
-    }
+  beforeAll(async () => {
+    server = createServer(handle);
+    await new Promise<void>((done) => {
+      server.listen(0, '127.0.0.1', done);
+    });
+    baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   });
 
-  afterAll(() => {
-    if (existsSync(TEST_DIR)) {
-      rmSync(TEST_DIR, { recursive: true, force: true });
-    }
-    vi.clearAllMocks();
-  });
-
-  describe('单文件下载', () => {
-    it('应成功下载文件', async () => {
-      const mockResponse = createMockResponse(200);
-
-      mockGet.mockImplementation((_url: string, _opts: unknown, callback: (res: typeof mockResponse) => void) => {
-        callback(mockResponse);
-        return mockRequest;
+  afterAll(async () => {
+    await new Promise<void>((done) => {
+      server.close(() => {
+        done();
       });
-
-      const result = await downloadResource({
-        url: 'https://example.com/file.zip',
-        outputDir: TEST_DIR,
-        filename: 'test.zip',
-      });
-
-      expect(result).toBe(resolve(TEST_DIR, 'test.zip'));
-      expect(existsSync(result)).toBe(true);
-    });
-
-    it('应正确处理 301 重定向', async () => {
-      const redirectResponse = {
-        statusCode: 301,
-        headers: { location: 'https://example.com/redirected.zip' },
-      };
-
-      const finalResponse = createMockResponse(200);
-
-      let callCount = 0;
-      mockGet.mockImplementation((_url: string, _opts: unknown, callback: (res: unknown) => void) => {
-        callCount++;
-        if (callCount === 1) {
-          callback(redirectResponse);
-        } else {
-          callback(finalResponse);
-        }
-        return mockRequest;
-      });
-
-      const result = await downloadResource({
-        url: 'https://example.com/file.zip',
-        outputDir: TEST_DIR,
-        filename: 'test.zip',
-      });
-
-      expect(result).toBe(resolve(TEST_DIR, 'test.zip'));
-    });
-
-    it('非 200 状态码时应拒绝', async () => {
-      const mockResponse = {
-        statusCode: 404,
-      };
-
-      mockGet.mockImplementation((_url: string, _opts: unknown, callback: (res: typeof mockResponse) => void) => {
-        callback(mockResponse);
-        return mockRequest;
-      });
-
-      await expect(
-        downloadResource({
-          url: 'https://example.com/file.zip',
-          outputDir: TEST_DIR,
-          filename: 'test.zip',
-        }),
-      ).rejects.toThrow('下载失败，状态码: 404');
-    });
-
-    it('请求出错时应拒绝', async () => {
-      mockGet.mockImplementation(() => {
-        const req: MockRequestType = {
-          on: vi.fn<(event: string, cb: (err: Error) => void) => MockRequestType>((event, cb) => {
-            if (event === 'error') {
-              setTimeout(() => cb(new Error('Network error')), 0);
-            }
-            return req;
-          }),
-          setTimeout: vi.fn<(timeout: number, cb: () => void) => MockRequestType>().mockReturnThis(),
-          destroy: vi.fn<() => void>(),
-        };
-        return req;
-      });
-
-      await expect(
-        downloadResource({
-          url: 'https://example.com/file.zip',
-          outputDir: TEST_DIR,
-          filename: 'test.zip',
-        }),
-      ).rejects.toThrow('请求失败: Network error');
-    });
-
-    it('下载超时应拒绝', async () => {
-      mockGet.mockImplementation(() => {
-        const req: MockRequestType = {
-          on: vi.fn<(event: string, cb: () => void) => MockRequestType>().mockReturnThis(),
-          setTimeout: vi.fn<(timeout: number, cb: () => void) => MockRequestType>((_timeout, cb) => {
-            setTimeout(() => cb(), 0);
-            return req;
-          }),
-          destroy: vi.fn<() => void>(),
-        };
-        return req;
-      });
-
-      await expect(
-        downloadResource({
-          url: 'https://example.com/file.zip',
-          outputDir: TEST_DIR,
-          filename: 'test.zip',
-        }),
-      ).rejects.toThrow('下载超时');
-    });
-
-    it('输出目录不存在时应自动创建', async () => {
-      const nestedDir = resolve(TEST_DIR, 'nested', 'downloads');
-
-      const mockResponse = createMockResponse(200);
-
-      mockGet.mockImplementation((_url: string, _opts: unknown, callback: (res: typeof mockResponse) => void) => {
-        callback(mockResponse);
-        return mockRequest;
-      });
-
-      await downloadResource({
-        url: 'https://example.com/file.zip',
-        outputDir: nestedDir,
-        filename: 'test.zip',
-      });
-
-      expect(existsSync(nestedDir)).toBe(true);
     });
   });
 
-  describe('批量下载', () => {
-    it('应成功下载多个文件', async () => {
-      const mockResponse = createMockResponse(200);
+  describe('isZipBuffer', () => {
+    it('应识别普通 zip 与空 zip', () => {
+      expect(isZipBuffer(ZIP_BUFFER)).toBe(true);
+      expect(isZipBuffer(EMPTY_ZIP_BUFFER)).toBe(true);
+    });
 
-      mockGet.mockImplementation((_url: string, _opts: unknown, callback: (res: typeof mockResponse) => void) => {
-        callback(mockResponse);
-        return mockRequest;
-      });
+    it('应拒绝 HTML、过短内容与其它格式', () => {
+      expect(isZipBuffer(Buffer.from('<!DOCTYPE html>'))).toBe(false);
+      expect(isZipBuffer(Buffer.from([0x50, 0x4b]))).toBe(false);
+      expect(isZipBuffer(Buffer.alloc(0))).toBe(false);
+    });
+  });
 
-      const results = await batchDownload(['https://example.com/a.zip', 'https://example.com/b.zip'], TEST_DIR);
+  describe('下载成功', () => {
+    it('应返回 zip 内容', async () => {
+      const result = await fetchPath('/zip');
 
-      expect(results).toHaveLength(2);
+      expect(result.statusCode).toBe(200);
+      expect(result.buffer.equals(ZIP_BUFFER)).toBe(true);
+    });
+
+    it('空 zip 也应被视为合法内容', async () => {
+      const result = await fetchPath('/empty-zip');
+
+      expect(result.buffer.equals(EMPTY_ZIP_BUFFER)).toBe(true);
+    });
+
+    it('应透传 Cookie 请求头', async () => {
+      await fetchPath('/zip', { Cookie: 'cna=abc' });
+
+      expect(lastHeaders.cookie).toBe('cna=abc');
+    });
+
+    it('应跟随重定向', async () => {
+      const result = await fetchPath('/redirect');
+
+      expect(result.buffer.equals(ZIP_BUFFER)).toBe(true);
+    });
+  });
+
+  describe('会话失效', () => {
+    it('重定向到登录页时应识别为会话失效', async () => {
+      const error = await catchSyncError(fetchPath('/redirect-login'));
+
+      expect(error.kind).toBe('session-expired');
+    });
+
+    it('200 返回 HTML 时应识别为会话失效', async () => {
+      const error = await catchSyncError(fetchPath('/login-page'));
+
+      expect(error.kind).toBe('session-expired');
+    });
+
+    it('content-type 是 zip 但内容是 HTML 时也应识别', async () => {
+      const error = await catchSyncError(fetchPath('/login-as-zip'));
+
+      expect(error.kind).toBe('session-expired');
+    });
+
+    it('401 应识别为会话失效', async () => {
+      const error = await catchSyncError(fetchPath('/unauthorized'));
+
+      expect(error.kind).toBe('session-expired');
+    });
+
+    it('JSON 中 code 为 403 时应识别为会话失效', async () => {
+      const error = await catchSyncError(fetchPath('/json-session'));
+
+      expect(error.kind).toBe('session-expired');
+    });
+  });
+
+  describe('无效响应', () => {
+    it('非 200 状态码应报错', async () => {
+      await expect(fetchPath('/server-error')).rejects.toThrow('下载失败，状态码: 500');
+    });
+
+    it('空内容应报错', async () => {
+      const error = await catchSyncError(fetchPath('/empty'));
+
+      expect(error.kind).toBe('invalid-package');
+      expect(error.message).toContain('下载内容为空');
+    });
+
+    it('非 zip 内容应报错', async () => {
+      const error = await catchSyncError(fetchPath('/plain'));
+
+      expect(error.kind).toBe('invalid-package');
+      expect(error.message).toContain('不是 zip 文件');
+    });
+
+    it('JSON 错误码应原样带出', async () => {
+      const error = await catchSyncError(fetchPath('/json-error'));
+
+      expect(error.kind).toBe('invalid-package');
+      expect(error.message).toContain('项目不存在');
     });
   });
 });

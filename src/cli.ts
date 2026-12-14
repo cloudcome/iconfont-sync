@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { cancel, confirm, intro, isCancel, log, outro, spinner, text } from '@clack/prompts';
@@ -8,10 +8,29 @@ import { buildTypes } from './build';
 import { generateConfig, loadConfig } from './config';
 import { VERSION } from './const';
 import { diffIcons, formatIconDiff, readIconfontGlyphs } from './diff';
-import { downloadResource } from './download';
+import type { IconfontGlyph } from './diff';
+import { download } from './download';
+import { toErrorMessage } from './errors';
 import { unzip } from './unzip';
 
 const ICONFONT_DOWNLOAD_URL = 'https://www.iconfont.cn/api/project/download.zip';
+
+/**
+ * 读取上一次同步留下的图标快照
+ *
+ * 快照只用于生成变更摘要，损坏时降级为首次同步并提示，不阻断同步本身。
+ *
+ * @param jsonPath - iconfont.json 路径
+ * @returns 图标列表；没有快照或快照不可用时返回 undefined
+ */
+function readPreviousGlyphs(jsonPath: string): IconfontGlyph[] | undefined {
+  try {
+    return readIconfontGlyphs(jsonPath);
+  } catch (error) {
+    log.warn(`${toErrorMessage(error)}，本次按首次同步展示变更摘要`);
+    return undefined;
+  }
+}
 
 /**
  * 生成默认配置文件
@@ -47,7 +66,7 @@ async function handleFullSync(): Promise<void> {
 
   const { dest, typesFileName, typesExportName } = config;
   const iconfontJsonPath = resolve(dest, 'iconfont.json');
-  const previousGlyphs = readIconfontGlyphs(iconfontJsonPath);
+  const previousGlyphs = readPreviousGlyphs(iconfontJsonPath);
 
   const auth = readAuth();
   let cookie = auth?.cookie;
@@ -86,18 +105,15 @@ async function handleFullSync(): Promise<void> {
   }
 
   const downloadUrl = `${ICONFONT_DOWNLOAD_URL}?pid=${projectId}`;
-  const zipFilename = `iconfont-${projectId}.zip`;
+  const tempDir = join(tmpdir(), `iconfont-sync-${uniqueString()}`);
+  const zipPath = join(tempDir, `iconfont-${projectId}.zip`);
 
   const s = spinner();
 
   s.start('正在下载图标资源');
-  const tempDir = join(tmpdir(), `iconfont-sync-${uniqueString()}`);
-  const zipPath = await downloadResource({
-    url: downloadUrl,
-    outputDir: tempDir,
-    filename: zipFilename,
-    headers: { Cookie: cookie },
-  });
+  const { buffer } = await download({ url: downloadUrl, headers: { Cookie: cookie } });
+  mkdirSync(tempDir, { recursive: true });
+  writeFileSync(zipPath, buffer);
   s.stop('下载完成');
 
   if (shouldPersistAuth) {
@@ -107,6 +123,7 @@ async function handleFullSync(): Promise<void> {
 
   s.start('正在解压文件');
   await unzip({ zipPath, outputDir: dest });
+  rmSync(tempDir, { recursive: true, force: true });
   s.stop('解压完成');
 
   s.start('正在生成类型文件');
