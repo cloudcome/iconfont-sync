@@ -105,15 +105,29 @@ src/assets/iconfont/
 /**
  * 此文件由 iconfont-sync@1.0.0 自动生成，请勿手动修改
  */
-export type IconName = "home" | "user" | "settings";
+export const Icons = {
+  /** 首页 */
+  home: 'home',
+  /** 用户 */
+  user: 'user',
+  /** 左箭头 */
+  arrowLeft: 'arrow-left',
+} as const;
+
+export type IconName = (typeof Icons)[keyof typeof Icons];
 ```
+
+- 对象 key 为 `font_class` 的小驼峰形式（如 `arrow-left` → `arrowLeft`），非合法标识符会加引号（如 `2-close` → `'2Close'`）
+- value 仍是原始 `font_class`，可直接用于拼接 CSS 类名
+- `IconName` 由 `Icons` 的 value 推导而来，与 `font_class` 保持一致
 
 在代码中使用：
 
 ```ts
-import type { IconName } from '@/assets/iconfont/iconfont'
+import { Icons, type IconName } from '@/assets/iconfont/types'
 
-const icon: IconName = 'home' // IDE 自动补全
+const icon: IconName = Icons.home // IDE 自动补全
+const className = `iconfont icon-${Icons.arrowLeft}` // 拼接 CSS 类名
 ```
 
 ## 编程接口
