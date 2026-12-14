@@ -70,6 +70,47 @@ describe('类型生成', () => {
     );
   });
 
+  it('应将含短横线的 font_class 转为小驼峰 key', async () => {
+    const iconfontData = {
+      id: '111',
+      name: 'camel',
+      font_family: 'iconfont',
+      css_prefix_text: 'icon-',
+      description: '',
+      glyphs: [
+        {
+          icon_id: '1',
+          name: '左箭头',
+          font_class: 'arrow-left',
+          unicode: 'e001',
+          unicode_decimal: 57345,
+        },
+        {
+          icon_id: '2',
+          name: '关闭',
+          font_class: '2-close',
+          unicode: 'e002',
+          unicode_decimal: 57346,
+        },
+      ],
+    };
+
+    writeFileSync(resolve(TEST_DIR, 'iconfont.json'), JSON.stringify(iconfontData), 'utf-8');
+
+    await buildTypes({
+      cookie: 'test',
+      projectId: '111',
+      dest: TEST_DIR,
+      typesFileName: 'types.ts',
+      typesExportName: 'IconName',
+    });
+
+    const content = readFileSync(resolve(TEST_DIR, 'types.ts'), 'utf-8');
+    expect(content).toBe(
+      `/**\n * 此文件由 iconfont-sync@${version} 自动生成，请勿手动修改\n */\nexport const Icons = {\n  /** 左箭头 */\n  arrowLeft: 'arrow-left',\n  /** 关闭 */\n  '2Close': '2-close',\n} as const;\n\nexport type IconName = (typeof Icons)[keyof typeof Icons];\n`,
+    );
+  });
+
   it('应正确处理单个图标', async () => {
     const iconfontData = {
       id: '456',

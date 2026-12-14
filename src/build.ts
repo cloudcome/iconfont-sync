@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import { stringCamelCase } from '@cloudcome/utils-core/string';
 import type { OptionsStrict } from './config';
 import { VERSION } from './const';
 import type { IconfontJSON } from './diff';
@@ -10,6 +11,7 @@ import type { IconfontJSON } from './diff';
  *
  * 读取 dest 目录下的 iconfont.json，提取所有图标的 font_class 和 name，
  * 生成 `as const` 对象（每个 key 带 JSDoc 图标名称）及派生联合类型。
+ * 对象 key 为 font_class 的小驼峰形式，value 保持原始 font_class。
  *
  * @param options - 必填配置项，需包含 dest、typesFileName、typesExportName
  */
@@ -29,7 +31,9 @@ export async function buildTypes(options: OptionsStrict) {
   let iconObjectContent: string;
 
   if (glyphs.length > 0) {
-    const entries = glyphs.map((g) => `  /** ${g.name} */\n  ${g.font_class}: '${g.font_class}',`).join('\n');
+    const entries = glyphs
+      .map((g) => `  /** ${g.name} */\n  ${formatIconKey(g.font_class)}: '${g.font_class}',`)
+      .join('\n');
     iconObjectContent = [
       'export const Icons = {',
       entries,
@@ -51,4 +55,18 @@ export async function buildTypes(options: OptionsStrict) {
 
   const typesPath = resolve(dest, typesFileName);
   await writeFile(typesPath, typeContent, 'utf-8');
+}
+
+/**
+ * 将 font_class 转换为对象 key
+ *
+ * 含短横线、下划线或空格的 font_class 会整体转为小驼峰；
+ * 转换结果不是合法标识符时（如以数字开头）用引号包裹，保证生成的代码可解析。
+ *
+ * @param fontClass - 图标 font_class
+ * @returns 可直接写入对象字面量的 key
+ */
+function formatIconKey(fontClass: string): string {
+  const key = stringCamelCase(fontClass);
+  return /^[A-Za-z_$][\w$]*$/.test(key) ? key : `'${key}'`;
 }
