@@ -143,8 +143,8 @@ if (--login) cookie = null
 ### D13 生成类型时做字符转义，并用 TypeScript 断言可解析性
 
 - 注释内：把 `*/` 拆成 `*\/`（注释没有转义语义，实质是破坏终结符），并把换行压平为空格
-- 字符串内：用 `JSON.stringify` 生成 `font_class` 字面量，避免手写引号逃逸
-- 测试：用 `ts.createSourceFile` 解析生成内容并断言 `parseDiagnostics` 为空
+- 字符串内：统一走单引号字面量转义（`\`、`'`、换行、U+2028/U+2029），不用 `JSON.stringify`，以保持生成产物统一的单引号风格；key 与 value 都走同一函数
+- 测试：用 TypeScript 解析生成内容并断言无语法诊断（实现用 `ts.transpileModule({ reportDiagnostics: true })`，等价于检查 `parseDiagnostics` 且不依赖内部字段）
 
 用语法解析代替针对单个字符的断言，这样将来任何没想到的字符都会让测试变红，而不是漏网。
 
