@@ -8,28 +8,23 @@
     "$schema": {
       "type": "string"
     },
-    "cookie": {
-      "deprecated": true,
-      "type": "string",
-      "description": "已废弃：凭据不再写入项目配置，而是保存在用户主目录下的 .iconfont-sync/auth.json。该字段会被忽略。"
-    },
     "projectId": {
       "type": "string",
-      "description": "iconfont 项目 ID。"
+      "description": "iconfont 项目 ID"
     },
     "dest": {
       "type": "string",
-      "description": "图标文件输出目标目录，默认 src/assets/iconfont。",
+      "description": "图标文件输出目标目录，默认 src/assets/iconfont",
       "default": "src/assets/iconfont"
     },
     "typesFileName": {
       "type": "string",
-      "description": "生成的 TypeScript 类型文件名，默认 types.ts。",
+      "description": "生成的 TypeScript 类型文件名，默认 types.ts",
       "default": "types.ts"
     },
     "typesExportName": {
       "type": "string",
-      "description": "生成的类型导出名称，默认 IconName。",
+      "description": "生成的类型导出名称，默认 IconName",
       "default": "IconName"
     }
   },
