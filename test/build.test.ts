@@ -54,8 +54,6 @@ describe('类型生成', () => {
     writeFileSync(resolve(TEST_DIR, 'iconfont.json'), JSON.stringify(iconfontData), 'utf-8');
 
     await buildTypes({
-      cookie: 'test',
-      projectId: '123',
       dest: TEST_DIR,
       typesFileName: 'types.ts',
       typesExportName: 'IconName',
@@ -98,8 +96,6 @@ describe('类型生成', () => {
     writeFileSync(resolve(TEST_DIR, 'iconfont.json'), JSON.stringify(iconfontData), 'utf-8');
 
     await buildTypes({
-      cookie: 'test',
-      projectId: '111',
       dest: TEST_DIR,
       typesFileName: 'types.ts',
       typesExportName: 'IconName',
@@ -132,8 +128,6 @@ describe('类型生成', () => {
     writeFileSync(resolve(TEST_DIR, 'iconfont.json'), JSON.stringify(iconfontData), 'utf-8');
 
     await buildTypes({
-      cookie: 'test',
-      projectId: '456',
       dest: TEST_DIR,
       typesFileName: 'icons.ts',
       typesExportName: 'MyIcons',
@@ -158,8 +152,6 @@ describe('类型生成', () => {
     writeFileSync(resolve(TEST_DIR, 'iconfont.json'), JSON.stringify(iconfontData), 'utf-8');
 
     await buildTypes({
-      cookie: 'test',
-      projectId: '789',
       dest: TEST_DIR,
       typesFileName: 'types.ts',
       typesExportName: 'IconName',
@@ -179,8 +171,6 @@ describe('类型生成', () => {
 
     await expect(
       buildTypes({
-        cookie: 'test',
-        projectId: '999',
         dest: TEST_DIR,
         typesFileName: 'types.ts',
         typesExportName: 'IconName',

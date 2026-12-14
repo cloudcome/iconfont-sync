@@ -7,15 +7,20 @@ import { VERSION } from './const';
 import type { IconfontJSON } from './diff';
 
 /**
+ * 生成类型文件所需的配置项
+ */
+export type BuildOptions = Pick<OptionsStrict, 'dest' | 'typesFileName' | 'typesExportName'>;
+
+/**
  * 根据 iconfont.json 生成 TypeScript 类型文件
  *
  * 读取 dest 目录下的 iconfont.json，提取所有图标的 font_class 和 name，
  * 生成 `as const` 对象（每个 key 带 JSDoc 图标名称）及派生联合类型。
  * 对象 key 为 font_class 的小驼峰形式，value 保持原始 font_class。
  *
- * @param options - 必填配置项，需包含 dest、typesFileName、typesExportName
+ * @param options - 需包含 dest、typesFileName、typesExportName
  */
-export async function buildTypes(options: OptionsStrict) {
+export async function buildTypes(options: BuildOptions) {
   const { dest, typesFileName, typesExportName } = options;
 
   const jsonPath = resolve(dest, 'iconfont.json');

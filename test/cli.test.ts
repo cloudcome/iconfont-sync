@@ -2,27 +2,38 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
-const { mockConfirm, mockIntro, mockOutro, mockCancel, mockLog, mockSpinner, mockText, mockIsCancel } = vi.hoisted(
-  () => ({
-    mockConfirm: vi.fn<() => Promise<unknown>>(),
-    mockIntro: vi.fn<() => void>(),
-    mockOutro: vi.fn<() => void>(),
-    mockCancel: vi.fn<(msg: string) => void>(),
-    mockLog: {
-      warn: vi.fn<(msg: string) => void>(),
-      success: vi.fn<(msg: string) => void>(),
-      step: vi.fn<(msg: string) => void>(),
-      error: vi.fn<(msg: string) => void>(),
-      info: vi.fn<(msg: string) => void>(),
-    },
-    mockSpinner: vi.fn<() => { start: () => void; stop: () => void }>(() => ({
-      start: vi.fn<() => void>(),
-      stop: vi.fn<() => void>(),
-    })),
-    mockText: vi.fn<() => Promise<unknown>>(),
-    mockIsCancel: vi.fn<(value: unknown) => boolean>(() => false),
-  }),
-);
+const {
+  mockConfirm,
+  mockIntro,
+  mockOutro,
+  mockCancel,
+  mockLog,
+  mockSpinner,
+  mockText,
+  mockIsCancel,
+  mockReadAuth,
+  mockWriteAuth,
+} = vi.hoisted(() => ({
+  mockConfirm: vi.fn<() => Promise<unknown>>(),
+  mockIntro: vi.fn<() => void>(),
+  mockOutro: vi.fn<() => void>(),
+  mockCancel: vi.fn<(msg: string) => void>(),
+  mockLog: {
+    warn: vi.fn<(msg: string) => void>(),
+    success: vi.fn<(msg: string) => void>(),
+    step: vi.fn<(msg: string) => void>(),
+    error: vi.fn<(msg: string) => void>(),
+    info: vi.fn<(msg: string) => void>(),
+  },
+  mockSpinner: vi.fn<() => { start: () => void; stop: () => void }>(() => ({
+    start: vi.fn<() => void>(),
+    stop: vi.fn<() => void>(),
+  })),
+  mockText: vi.fn<() => Promise<unknown>>(),
+  mockIsCancel: vi.fn<(value: unknown) => boolean>(() => false),
+  mockReadAuth: vi.fn<() => { cookie: string; updatedAt: string } | undefined>(),
+  mockWriteAuth: vi.fn<(cookie: string) => void>(),
+}));
 
 vi.mock('@clack/prompts', () => ({
   intro: mockIntro,
@@ -33,6 +44,12 @@ vi.mock('@clack/prompts', () => ({
   spinner: mockSpinner,
   text: mockText,
   isCancel: mockIsCancel,
+}));
+
+vi.mock('../src/auth', () => ({
+  getAuthPath: () => '/fake/home/.iconfont-sync/auth.json',
+  readAuth: mockReadAuth,
+  writeAuth: mockWriteAuth,
 }));
 
 vi.mock('../src/download', () => ({
@@ -70,6 +87,7 @@ describe('命令行模块', () => {
       rmSync(CONFIG_PATH);
     }
     vi.clearAllMocks();
+    mockReadAuth.mockReturnValue({ cookie: 'test-cookie', updatedAt: '' });
   });
 
   describe('运行命令', () => {
@@ -77,7 +95,6 @@ describe('命令行模块', () => {
       writeFileSync(
         CONFIG_PATH,
         JSON.stringify({
-          cookie: 'test-cookie',
           projectId: '123',
           dest: TEST_DIR,
           typesFileName: 'types.ts',

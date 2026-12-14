@@ -9,8 +9,9 @@
       "type": "string"
     },
     "cookie": {
+      "deprecated": true,
       "type": "string",
-      "description": "iconfont 网站登录后的 Cookie，用于接口鉴权。"
+      "description": "已废弃：凭据不再写入项目配置，而是保存在用户主目录下的 .iconfont-sync/auth.json。该字段会被忽略。"
     },
     "projectId": {
       "type": "string",
@@ -32,6 +33,6 @@
       "default": "IconName"
     }
   },
-  "required": ["cookie", "projectId"],
+  "required": ["projectId"],
   "additionalProperties": false
 }

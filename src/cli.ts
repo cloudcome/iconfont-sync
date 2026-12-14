@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { cancel, confirm, intro, isCancel, log, outro, spinner, text } from '@clack/prompts';
 import { uniqueString } from '@cloudcome/utils-core/unique';
+import { getAuthPath, readAuth, writeAuth } from './auth';
 import { buildTypes } from './build';
 import { generateConfig, loadConfig } from './config';
 import { VERSION } from './const';
@@ -48,18 +49,26 @@ async function handleFullSync(): Promise<void> {
   const iconfontJsonPath = resolve(dest, 'iconfont.json');
   const previousGlyphs = readIconfontGlyphs(iconfontJsonPath);
 
-  const cookie =
-    config.cookie ||
-    (await text({
+  const auth = readAuth();
+  let cookie = auth?.cookie;
+  let shouldPersistAuth = false;
+
+  if (!cookie) {
+    const input = await text({
       message: '请输入 iconfont 登录 Cookie',
+      placeholder: '从浏览器开发者工具复制完整 Cookie',
       validate(value) {
         if (!value) return 'Cookie 不能为空';
       },
-    }));
+    });
 
-  if (isCancel(cookie)) {
-    cancel('操作已取消');
-    return;
+    if (isCancel(input)) {
+      cancel('操作已取消');
+      return;
+    }
+
+    cookie = input;
+    shouldPersistAuth = true;
   }
 
   const projectId =
@@ -91,14 +100,17 @@ async function handleFullSync(): Promise<void> {
   });
   s.stop('下载完成');
 
+  if (shouldPersistAuth) {
+    writeAuth(cookie);
+    log.success(`Cookie 已保存到 ${getAuthPath()}，后续同步无需再次输入`);
+  }
+
   s.start('正在解压文件');
   await unzip({ zipPath, outputDir: dest });
   s.stop('解压完成');
 
   s.start('正在生成类型文件');
   await buildTypes({
-    cookie,
-    projectId,
     dest,
     typesFileName,
     typesExportName,
