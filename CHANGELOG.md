@@ -3,6 +3,36 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [1.5.0](https://github.com/cloudcome/iconfont-sync/compare/v1.4.0...v1.5.0) (2026-12-14)
+
+### Bug Fixes
+
+* **build:** font_class 含短横线时转为小驼峰 key ([90e4d84](https://github.com/cloudcome/iconfont-sync/commit/90e4d84725c3685cc3aa0a9b5f04cbb39b9be170))
+* 类型生成转义图标名称与 font_class ([37e871b](https://github.com/cloudcome/iconfont-sync/commit/37e871bde7d024e591c1e4dd6dfe57b4cdc48c0f))
+
+### Features
+
+* 支持 --login 并在凭据失效时重新索取 ([611c302](https://github.com/cloudcome/iconfont-sync/commit/611c30255848aff6ef3d99575d9364a7617131d8))
+* 新增用户主目录下的凭据存储模块 ([cba4af6](https://github.com/cloudcome/iconfont-sync/commit/cba4af6add364b060e7eeb4a0751d219d33186ce))
+* 更新配置文件 schema ([2d591fa](https://github.com/cloudcome/iconfont-sync/commit/2d591fa282b79a0348c2cb49a519409c3530c233))
+* 校验下载响应与图标包结构 ([b8d1cf2](https://github.com/cloudcome/iconfont-sync/commit/b8d1cf2761a06ff6acb00f4f2928cfa24531fd08))
+* 补齐编程接口的对外导出 ([fbe0790](https://github.com/cloudcome/iconfont-sync/commit/fbe07902334986e01ac00c49e1595101206bfd30))
+
+# [1.5.0](https://github.com/cloudcome/iconfont-sync/compare/v1.4.0...v1.5.0) (2026-12-14)
+
+### Bug Fixes
+
+* **build:** font_class 含短横线时转为小驼峰 key ([90e4d84](https://github.com/cloudcome/iconfont-sync/commit/90e4d84725c3685cc3aa0a9b5f04cbb39b9be170))
+* 类型生成转义图标名称与 font_class ([37e871b](https://github.com/cloudcome/iconfont-sync/commit/37e871bde7d024e591c1e4dd6dfe57b4cdc48c0f))
+
+### Features
+
+* 支持 --login 并在凭据失效时重新索取 ([611c302](https://github.com/cloudcome/iconfont-sync/commit/611c30255848aff6ef3d99575d9364a7617131d8))
+* 新增用户主目录下的凭据存储模块 ([cba4af6](https://github.com/cloudcome/iconfont-sync/commit/cba4af6add364b060e7eeb4a0751d219d33186ce))
+* 更新配置文件 schema ([2d591fa](https://github.com/cloudcome/iconfont-sync/commit/2d591fa282b79a0348c2cb49a519409c3530c233))
+* 校验下载响应与图标包结构 ([b8d1cf2](https://github.com/cloudcome/iconfont-sync/commit/b8d1cf2761a06ff6acb00f4f2928cfa24531fd08))
+* 补齐编程接口的对外导出 ([fbe0790](https://github.com/cloudcome/iconfont-sync/commit/fbe07902334986e01ac00c49e1595101206bfd30))
+
 # [1.4.0](https://github.com/cloudcome/iconfont-sync/compare/v1.3.0...v1.4.0) (2026-12-13)
 
 ### Features
