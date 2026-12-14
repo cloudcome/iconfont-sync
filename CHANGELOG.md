@@ -3,6 +3,18 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [1.4.0](https://github.com/cloudcome/iconfont-sync/compare/v1.3.0...v1.4.0) (2026-12-13)
+
+### Features
+
+* **diff:** 同步后输出图标新增、删除、更新摘要 ([adf6074](https://github.com/cloudcome/iconfont-sync/commit/adf6074b365da8196cb200994d6448f298b271d1))
+
+# [1.4.0](https://github.com/cloudcome/iconfont-sync/compare/v1.3.0...v1.4.0) (2026-12-13)
+
+### Features
+
+* **diff:** 同步后输出图标新增、删除、更新摘要 ([adf6074](https://github.com/cloudcome/iconfont-sync/commit/adf6074b365da8196cb200994d6448f298b271d1))
+
 # [1.3.0](https://github.com/cloudcome/iconfont-sync/compare/v1.2.2...v1.3.0) (2026-06-01)
 
 ### Features
