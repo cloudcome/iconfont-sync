@@ -37,7 +37,10 @@ export async function buildTypes(options: BuildOptions) {
 
   if (glyphs.length > 0) {
     const entries = glyphs
-      .map((g) => `  /** ${g.name} */\n  ${formatIconKey(g.font_class)}: '${g.font_class}',`)
+      .map(
+        (g) =>
+          `  /** ${formatDocComment(g.name)} */\n  ${formatIconKey(g.font_class)}: ${formatStringLiteral(g.font_class)},`,
+      )
       .join('\n');
     iconObjectContent = [
       'export const Icons = {',
@@ -73,5 +76,38 @@ export async function buildTypes(options: BuildOptions) {
  */
 function formatIconKey(fontClass: string): string {
   const key = stringCamelCase(fontClass);
-  return /^[A-Za-z_$][\w$]*$/.test(key) ? key : `'${key}'`;
+  return /^[A-Za-z_$][\w$]*$/.test(key) ? key : formatStringLiteral(key);
+}
+
+/**
+ * 将图标名称转为单行 JSDoc 文本
+ *
+ * 注释没有转义语义，名称里的 `*\/` 会直接结束注释，必须拆开；
+ * 换行同理，会把后面的代码变成注释内容。
+ *
+ * @param name - 图标名称
+ * @returns 可安全放入 `/** ... *\/` 的文本
+ */
+function formatDocComment(name: string): string {
+  return name.replace(/[\r\n]+/g, ' ').replace(/\*\//g, '*\\/');
+}
+
+/**
+ * 将字符串转为单引号字面量
+ *
+ * 只处理字面量里会破坏语法的字符，避免手写引号拼出无法解析的代码。
+ *
+ * @param value - 原始字符串
+ * @returns 可直接写入代码的单引号字面量
+ */
+function formatStringLiteral(value: string): string {
+  const escaped = value
+    .replace(/\\/g, '\\\\')
+    .replace(/'/g, "\\'")
+    .replace(/\r/g, '\\r')
+    .replace(/\n/g, '\\n')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+
+  return `'${escaped}'`;
 }
