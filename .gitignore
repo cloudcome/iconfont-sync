@@ -18,6 +18,7 @@ lefthook-local.*
 # Editor directories and files
 .idea
 .vscode
+.qoder
 .history
 !.vscode/extensions.json
 # Bundler
